@@ -1,0 +1,20 @@
+flowchart TB
+        internet[Users / BI / Apps] --> agw[Application Gateway + WAF]
+        agw --> aks[AKS
+Trino Coordinator
+Trino Workers
+Query API]
+        aks --> pg[(Azure Database for PostgreSQL Flexible Server)]
+        aks --> my[(Azure Database for MySQL Flexible Server)]
+        aks --> adls[(ADLS Gen2)]
+        aks --> kv[Key Vault]
+        aks --> mon[Azure Monitor / Log Analytics / App Insights / Managed Prometheus]
+        mon --> graf[Azure Managed Grafana]
+        gha[GitHub Actions] --> acr[Azure Container Registry]
+        gha --> tf[Terraform]
+        acr --> aks
+        tf --> aks
+        tf --> pg
+        tf --> my
+        tf --> adls
+        tf --> kv

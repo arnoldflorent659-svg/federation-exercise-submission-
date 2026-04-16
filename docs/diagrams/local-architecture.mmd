@@ -1,0 +1,15 @@
+flowchart LR
+        user[Engineer / Reviewer] --> api[FastAPI Demo API
+Swagger UI]
+        user --> trino[Trino SQL Federation Engine]
+        api --> trino
+        trino --> pg[(PostgreSQL
+analytics.shipments)]
+        trino --> my[(MySQL
+ops.carriers)]
+        subgraph docker[Docker Compose Network]
+            api
+            trino
+            pg
+            my
+        end

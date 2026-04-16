@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: dw-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-analytics}
+      POSTGRES_USER: ${POSTGRES_USER:-analytics_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-analytics_pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-analytics_user} -d ${POSTGRES_DB:-analytics}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - federation
+
+  mysql:
+    image: mysql:8.4
+    container_name: dw-mysql
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-ops}
+      MYSQL_USER: ${MYSQL_USER:-ops_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ops_pass}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_pass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p${MYSQL_ROOT_PASSWORD:-root_pass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 25s
+    networks:
+      - federation
+
+  trino:
+    image: trinodb/trino:479
+    container_name: dw-trino
+    ports:
+      - "${TRINO_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./trino/etc:/etc/trino:ro
+    networks:
+      - federation
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: dw-api
+    environment:
+      TRINO_URL: http://trino:8080
+      TRINO_USER: api_user
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      - trino
+    networks:
+      - federation
+
+volumes:
+  postgres_data:
+  mysql_data:
+
+networks:
+  federation:
+    driver: bridge
